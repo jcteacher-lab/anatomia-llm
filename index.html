@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anatomía de un LLM — Diagrama general</title>
+<style>
+  :root{
+    --fondo:#f4f1e8; --tinta:#17233b; --suave:#5a6577; --tarjeta:#ffffff;
+    --azul:#1d4e89; --teal:#0e7c7b; --naranja:#e07a2f; --morado:#6c4ab6;
+    --rosa:#c2437a; --verde:#3d8b4f; --borde:#d9d2c0; --sombra:0 10px 28px rgba(23,35,59,.12);
+    --fuente:"Inter","SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,system-ui,-apple-system,sans-serif;
+    --fuente-titulos:"Inter","SF Pro Display","Segoe UI Variable Display","Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,system-ui,-apple-system,sans-serif;
+    --fuente-mono:"JetBrains Mono","Cascadia Code","SF Mono",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--fuente);font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:var(--fondo);color:var(--tinta)}
+  h1,h2,h3{font-family:var(--fuente-titulos);letter-spacing:-.02em}
+  button,input,select,textarea{font-family:inherit}
+  header{max-width:1240px;margin:0 auto;padding:28px 20px 6px;text-align:center}
+  header .kicker{letter-spacing:.18em;text-transform:uppercase;font-size:.78rem;font-weight:700;color:var(--teal)}
+  header h1{margin:.25rem 0 .4rem;font-size:clamp(1.9rem,4.5vw,3.1rem);line-height:1.08}
+  header p{margin:0 auto;max-width:760px;color:var(--suave);font-size:1.05rem;line-height:1.5}
+  main{max-width:1240px;margin:0 auto;padding:18px 20px 44px}
+  .oculto{display:none!important}
+
+  /* ---------- Diagrama general ---------- */
+  .diagrama{background:linear-gradient(180deg,#fffdf6,#fff);border:1px solid var(--borde);border-radius:22px;box-shadow:var(--sombra);padding:26px 22px 20px}
+  .flujo{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap}
+  .flecha{align-self:center;flex:0 0 34px;text-align:center;font-size:1.5rem;color:var(--naranja);font-weight:800}
+  .nodo{flex:1 1 0;min-width:0;border:2px solid var(--borde);background:var(--tarjeta);border-radius:16px;padding:16px 12px;cursor:pointer;text-align:center;font:inherit;color:inherit;transition:transform .15s,border-color .15s,box-shadow .15s;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:132px}
+  .nodo:hover,.nodo:focus-visible{transform:translateY(-3px);border-color:var(--teal);box-shadow:0 12px 24px rgba(14,124,123,.18);outline:none}
+  .nodo .icono{font-size:1.7rem;line-height:1}
+  .nodo b{font-size:1.02rem;line-height:1.2}
+  .nodo small{color:var(--suave);line-height:1.35;font-size:.84rem}
+  .nodo .toca{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
+  .nodo.azul{border-top:6px solid var(--azul)} .nodo.teal{border-top:6px solid var(--teal)}
+  .nodo.morado{border-top:6px solid var(--morado)} .nodo.rosa{border-top:6px solid var(--rosa)}
+  .nodo.naranja{border-top:6px solid var(--naranja)} .nodo.verde{border-top:6px solid var(--verde)}
+  .pila{flex:1.15 1 0;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .pila .nodo{min-height:0;flex:1;padding:12px 10px}
+  .bloque{flex:2.1 1 0;min-width:0;border:2.5px dashed var(--morado);background:#f3efff;border-radius:18px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:10px}
+  .bloque>button.titulo{font:inherit;cursor:pointer;background:none;border:none;color:var(--morado);font-weight:800;font-size:1.08rem;text-align:center;padding:2px}
+  .bloque>button.titulo:hover{text-decoration:underline}
+  .bloque .veces{text-align:center;color:var(--suave);font-size:.85rem;margin-top:-6px}
+  .subflujo{display:flex;flex-direction:column;gap:8px}
+  .subnodo{font:inherit;cursor:pointer;border:2px solid #cfc2f2;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;transition:border-color .15s,transform .15s}
+  .subnodo:hover,.subnodo:focus-visible{border-color:var(--morado);transform:translateX(3px);outline:none}
+  .subnodo b{font-size:.98rem}
+  .subnodo small{color:var(--suave);display:block;font-size:.8rem;margin-top:2px;line-height:1.3}
+  .subnodo .mas{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:var(--morado);color:#fff;font-weight:800;display:grid;place-items:center}
+  .ciclo{margin-top:18px;width:100%;font:inherit;cursor:pointer;border:2px solid var(--naranja);background:#fff4e8;color:#8a4a12;border-radius:14px;padding:14px 16px;font-weight:700;font-size:1rem;transition:background .15s}
+  .ciclo:hover,.ciclo:focus-visible{background:#ffe8d2;outline:none}
+  .nota{margin:14px 4px 0;color:var(--suave);font-size:.92rem;line-height:1.5;text-align:center}
+
+  /* ---------- Detalle ---------- */
+  .barra-detalle{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .volver{font:inherit;cursor:pointer;border:2px solid var(--azul);background:var(--azul);color:#fff;border-radius:999px;padding:11px 20px;font-weight:800;font-size:1rem}
+  .volver:hover{background:#173f6e}
+  .paso{color:var(--suave);font-weight:700;font-size:.92rem}
+  .detalle{background:#fff;border:1px solid var(--borde);border-radius:22px;box-shadow:var(--sombra);padding:30px clamp(20px,4vw,44px) 34px}
+  .detalle .kicker{letter-spacing:.16em;text-transform:uppercase;font-size:.76rem;font-weight:800;color:var(--teal)}
+  .detalle h2{margin:.3rem 0 .3rem;font-size:clamp(1.7rem,3.6vw,2.5rem);line-height:1.12}
+  .detalle .sub{color:var(--suave);font-size:1.08rem;line-height:1.55;margin:0 0 20px;max-width:820px}
+  .columnas{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:start}
+  .detalle h3{margin:0 0 10px;font-size:1.05rem;color:var(--azul)}
+  .detalle ol{margin:0;padding-left:1.3rem;line-height:1.65;font-size:1.02rem}
+  .detalle ol li{margin-bottom:9px}
+  .visual{background:#f7f4ec;border:1px solid var(--borde);border-radius:16px;padding:20px;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+  .visual .pie{color:var(--suave);font-size:.88rem;text-align:center;line-height:1.45}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .chip{background:#fff;border:2px solid var(--teal);color:var(--tinta);border-radius:10px;padding:8px 12px;font-weight:700;font-family:var(--fuente-mono)}
+  .chip small{display:block;color:var(--suave);font-weight:400;font-size:.72rem;text-align:center}
+  .barras{display:flex;align-items:flex-end;gap:7px;justify-content:center;height:110px}
+  .barras i{display:block;width:30px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--teal),var(--azul))}
+  .barras i.alt{background:linear-gradient(180deg,var(--naranja),var(--rosa))}
+  .matriz{display:grid;grid-template-columns:repeat(5,44px);gap:6px;justify-content:center}
+  .matriz i{height:34px;border-radius:7px;background:#dbe7f5}
+  .matriz i.f1{background:#9fc3ea}.matriz i.f2{background:#5b93d6}.matriz i.f3{background:#1d4e89}
+  .matriz i.vacio{background:transparent;border:1.5px dashed #c9c2ae}
+  .formula{font-family:var(--fuente-mono);background:#17233b;color:#ffe9c9;border-radius:12px;padding:16px;text-align:center;font-size:1.05rem;line-height:1.7;overflow-x:auto;white-space:nowrap}
+  .flujo-mini{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-weight:700}
+  .flujo-mini span{background:#fff;border:2px solid var(--borde);border-radius:10px;padding:9px 13px}
+  .flujo-mini em{color:var(--naranja);font-style:normal;font-size:1.2rem}
+  .io{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}
+  .io div{border:1px solid var(--borde);border-radius:14px;padding:15px 17px;background:#fffdf6;line-height:1.55}
+  .io b{display:block;color:var(--azul);margin-bottom:4px}
+  .clave{margin-top:16px;border-left:6px solid var(--naranja);background:#fff4e8;border-radius:0 14px 14px 0;padding:16px 19px;line-height:1.6;font-size:1.03rem}
+  .clave b{color:#8a4a12}
+  .matiz{margin-top:12px;color:var(--suave);line-height:1.6}
+  .nav-detalle{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:12px;margin-top:26px}
+  .nav-detalle button{font:inherit;cursor:pointer;border:2px solid var(--borde);background:#fff;border-radius:16px;padding:10px 18px;font-weight:700;color:var(--azul);min-height:58px}
+  .nav-detalle button:hover{border-color:var(--azul)}
+  .nav-detalle .etiqueta{display:block;font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);margin-bottom:2px}
+  .nav-detalle .destino{display:block;font-size:1rem;line-height:1.25}
+  #btn-anterior{text-align:left;justify-self:start}
+  #btn-siguiente{text-align:right;justify-self:end}
+  .nav-detalle .home{justify-self:center;display:flex;align-items:center;gap:10px;border-color:var(--azul);background:var(--azul);color:#fff;border-radius:999px;padding:11px 24px;box-shadow:0 8px 20px rgba(29,78,137,.28)}
+  .nav-detalle .home:hover{background:#173f6e;border-color:#173f6e}
+  .nav-detalle .home .casa{font-size:1.35rem;line-height:1}
+  .nav-detalle .home .etiqueta{color:#bcd6f2}
+  .volver .casa{margin-right:7px}
+  .etapas{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+  .etapa{border:1.5px solid var(--borde);border-radius:16px;padding:13px;background:#fffdf6}
+  .etapa h3{margin:0 0 9px;font-size:.82rem;letter-spacing:.1em;text-transform:uppercase;color:var(--azul)}
+  .etapa .mini{display:flex;flex-wrap:wrap;gap:7px}
+  .mini button{font:inherit;font-size:.86rem;font-weight:700;cursor:pointer;border:1.5px solid #cfc2f2;background:#fff;border-radius:999px;padding:7px 11px;color:var(--tinta)}
+  .mini button:hover{border-color:var(--morado);background:#f3efff}
+  .entrenamiento{margin-top:12px;border:2px dashed var(--teal);background:#eef8f7;border-radius:16px;padding:14px}
+  .entrenamiento h3{margin:0 0 9px;color:var(--teal);font-size:.9rem;letter-spacing:.08em;text-transform:uppercase}
+  .svg-diagrama{width:100%;height:auto;display:block}
+  .svg-diagrama text{font-family:var(--fuente);fill:var(--tinta)}
+  .leyenda{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font-size:.82rem;color:var(--suave)}
+  .leyenda span{background:#fff;border:1px solid var(--borde);border-radius:999px;padding:5px 9px}
+  .tabla-mini{width:100%;border-collapse:collapse;font-size:.9rem;background:#fff;border-radius:12px;overflow:hidden}
+  .tabla-mini th,.tabla-mini td{padding:8px 10px;border-bottom:1px solid var(--borde);text-align:left}
+  .tabla-mini th{background:#eef3fa;color:var(--azul)}
+  .prob-fila{display:grid;grid-template-columns:86px 1fr 48px;gap:9px;align-items:center;font-family:var(--fuente-mono);font-size:.9rem}
+  .prob-barra{height:18px;background:#e8e2d2;border-radius:999px;overflow:hidden}.prob-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--azul))}
+  .linea-tiempo{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:.86rem}
+  .linea-tiempo div{background:#fff;border:1.5px solid var(--borde);border-radius:12px;padding:10px 6px}
+  .linea-tiempo b{display:block;color:var(--azul);margin-bottom:4px}
+
+  /* ---------- Torre tipo Figura 1 (abajo -> arriba) ---------- */
+  .lectura{max-width:820px;margin:0 auto 18px;text-align:center;color:var(--suave);line-height:1.55}
+  .lectura b{color:var(--azul)}
+  .torre-wrap{display:grid;grid-template-columns:170px minmax(0,760px) 170px;gap:18px;justify-content:center;align-items:stretch}
+  .rail{border:1.5px dashed var(--borde);border-radius:16px;padding:14px 12px;background:#fffdf6;align-self:start;position:sticky;top:14px}
+  .rail h3{margin:0 0 8px;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--azul)}
+  .rail p{margin:0 0 10px;color:var(--suave);font-size:.86rem;line-height:1.45}
+  .rail .mini{display:flex;flex-direction:column;gap:7px}
+  .rail .mini button{text-align:left}
+  .torre{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .sube{text-align:center;color:var(--naranja);font-weight:900;font-size:1.35rem;line-height:1;padding:7px 0}
+  .sube small{display:block;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);font-weight:700;margin-top:2px}
+  .torre .capa{width:100%;flex:0 0 auto;min-height:82px;text-align:left;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;overflow:visible}
+  .capa .txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .capa b{line-height:1.25}
+  .capa small{line-height:1.4}
+  .torre .subnodo{flex:0 0 auto;min-height:68px;padding:13px 16px}
+  .capa .forma{font-family:var(--fuente-mono);font-size:.78rem;color:var(--suave);white-space:nowrap}
+  .torre .bloque{flex:none;padding:16px 16px 18px 34px;position:relative}
+  .torre .bloque:before{content:"";position:absolute;left:16px;top:58px;bottom:24px;width:4px;border-radius:4px;background:var(--teal)}
+  .torre .bloque:after{content:"corriente residual x";position:absolute;left:-8px;top:50%;transform:rotate(-90deg) translateX(50%);transform-origin:left center;font-size:.72rem;font-weight:800;letter-spacing:.06em;color:var(--teal);white-space:nowrap}
+  .suma{align-self:flex-end;margin-right:18px;background:#fff;border:2px solid var(--teal);color:var(--teal);border-radius:999px;padding:5px 12px;font-weight:900;font-size:.86rem}
+  .ecuacion{font-family:var(--fuente-mono);background:#17233b;color:#ffe9c9;border-radius:12px;padding:12px 14px;text-align:center;line-height:1.65;overflow-x:auto;white-space:nowrap;font-size:.92rem}
+  .referencias{max-width:980px;margin:18px auto 0;border:1px solid var(--borde);border-radius:16px;background:#fffdf6;padding:16px 20px;line-height:1.6}
+  .referencias h3{margin:0 0 8px;color:var(--azul)}
+  .referencias ul{margin:0;padding-left:1.2rem;color:var(--suave)}
+  .referencias a{color:var(--azul);font-weight:700}
+  .leyenda-tipos{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 auto 16px;font-size:.86rem;font-weight:800}
+  .leyenda-tipos span{border-radius:999px;padding:7px 12px;border:2px solid var(--borde);background:#fff}
+  .leyenda-tipos .t-arq{border-color:var(--morado);color:var(--morado)} .leyenda-tipos .t-inf{border-color:var(--naranja);color:#9a4a08} .leyenda-tipos .t-ent{border-color:var(--teal);color:var(--teal)}
+  .tipo{display:inline-block;margin-left:8px;border-radius:999px;padding:2px 8px;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+  .tipo.arq{background:#f3efff;color:var(--morado);border:1px solid #cfc2f2}.tipo.inf{background:#fff4e8;color:#9a4a08;border:1px solid #f2c79b}.tipo.ent{background:#eef8f7;color:var(--teal);border:1px solid #9fd3d1}
+  .bifurcacion{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+  .bifurcacion .o{align-self:center;font-weight:900;color:var(--morado);background:#fff;border:2px solid var(--morado);border-radius:50%;width:38px;height:38px;display:grid;place-items:center}
+  .bifurcacion .subnodo{height:100%}
+  .franjas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .franja{border:1px solid var(--borde);border-radius:14px;padding:15px 17px;background:#f7f4ec;line-height:1.55}
+  .franja h3{margin-bottom:6px}.franja p{margin:0}.franja a{color:var(--azul);font-weight:700}
+  .visual2{margin-top:16px}.visual2 h3{margin-bottom:10px}
+  @media(max-width:980px){.bifurcacion{grid-template-columns:1fr}.bifurcacion .o{justify-self:center}.franjas{grid-template-columns:1fr}}
+  @media (max-width:980px){.torre-wrap{grid-template-columns:1fr}.rail{position:static;order:2}.torre{order:1}.capa{flex-direction:column;align-items:flex-start;gap:6px}.torre .bloque{padding-left:28px}}
+
+  /* ---------- Alerta inicial: cristal rojo translúcido ---------- */
+  .alerta-fondo{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(69,10,18,.34);-webkit-backdrop-filter:blur(7px) saturate(1.25);backdrop-filter:blur(7px) saturate(1.25)}
+  .alerta-roja{position:relative;width:min(560px,100%);max-height:calc(100dvh - 36px);overflow:auto;color:#fff;background:linear-gradient(145deg,rgba(225,29,48,.78),rgba(153,27,27,.68));border:1px solid rgba(255,255,255,.42);border-radius:28px;box-shadow:0 28px 80px rgba(69,10,18,.42),inset 0 1px 0 rgba(255,255,255,.34);-webkit-backdrop-filter:blur(20px) saturate(1.45);backdrop-filter:blur(20px) saturate(1.45);animation:alerta-entra .24s ease-out}
+  .alerta-cabecera{display:flex;align-items:center;gap:14px;padding:24px 26px 0}
+  .alerta-signo{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.48);border-radius:15px;background:rgba(255,255,255,.18);color:#fff;font-size:1.45rem;font-weight:800;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+  .alerta-cabecera h2{margin:0;font-size:.82rem;font-weight:800;letter-spacing:.18em;line-height:1.2;text-transform:uppercase}
+  .alerta-cerrar{margin-left:auto;flex:0 0 auto;width:42px;height:42px;border:1px solid rgba(255,255,255,.38);border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:1.55rem;font-weight:600;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .16s,transform .16s}
+  .alerta-cerrar:hover,.alerta-cerrar:focus-visible{background:rgba(255,255,255,.3);outline:2px solid rgba(255,255,255,.9);outline-offset:2px;transform:scale(1.04)}
+  .alerta-cuerpo{padding:18px 30px 28px;text-align:left}
+  .alerta-cuerpo p{margin:0;font-size:clamp(1.55rem,4.6vw,2.15rem);font-weight:750;letter-spacing:-.025em;line-height:1.18;color:#fff;text-wrap:balance}
+  .alerta-cuerpo .alerta-accion{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.88);font-size:.95rem;font-weight:600;letter-spacing:0}
+  @keyframes alerta-entra{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+  @media (max-width:620px){.alerta-fondo{padding:14px}.alerta-roja{border-radius:24px}.alerta-cabecera{gap:11px;padding:20px 20px 0}.alerta-signo{width:40px;height:40px;border-radius:13px}.alerta-cerrar{width:40px;height:40px}.alerta-cuerpo{padding:16px 22px 24px}}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.alerta-roja{background:rgba(185,28,28,.94)}}
+  @media (prefers-reduced-motion:reduce){.alerta-roja{animation:none}}
+  footer{text-align:center;color:var(--suave);font-size:.88rem;padding:0 20px 30px;line-height:1.6}
+
+  @media (max-width:980px){
+    .flujo{flex-direction:column}
+    .flecha{transform:rotate(90deg);flex-basis:30px}
+    .nodo{min-height:0}
+    .bloque{order:0}
+    .columnas{grid-template-columns:1fr}
+    .io{grid-template-columns:1fr}
+    .nav-detalle{grid-template-columns:1fr 1fr}
+    .nav-detalle .home{grid-column:1/-1;order:-1;width:100%;justify-content:center}
+    #btn-anterior,#btn-siguiente{width:100%}
+    .etapas{grid-template-columns:1fr}
+    .linea-tiempo{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="alerta-fondo oculto" id="alerta-inicial">
+  <section class="alerta-roja" role="alertdialog" aria-modal="true" aria-labelledby="alerta-titulo" aria-describedby="alerta-texto">
+    <div class="alerta-cabecera">
+      <span class="alerta-signo" aria-hidden="true">!</span>
+      <h2 id="alerta-titulo">ANTES DE EMPEZAR</h2>
+      <button class="alerta-cerrar" id="alerta-cerrar" type="button" aria-label="Cerrar mensaje">×</button>
+    </div>
+    <div class="alerta-cuerpo">
+      <p id="alerta-texto">Léelo de abajo hacia arriba ↑.<br>Cada caja se abre con clic.</p>
+      <p class="alerta-accion">Clic fuera para cerrar</p>
+    </div>
+  </section>
+</div>
+<header>
+  <div class="kicker">Modelos grandes de lenguaje</div>
+  <h1>Anatomía de un LLM</h1>
+  <p>El diagrama general, sin vueltas: texto que entra, números que se transforman y un token que sale. Toca cualquier elemento para abrirlo y regresa cuando quieras.</p>
+</header>
+
+<main>
+  <!-- ============ DIAGRAMA GENERAL ============ -->
+  <section id="vista-general" aria-label="Diagrama general de un LLM">
+    <div class="diagrama">
+      <p class="lectura"><b>Inspirado en la Figura 1 de <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener"><i>Attention Is All You Need</i></a> (Vaswani et al., 2017)</b>: léelo de abajo hacia arriba ↑, pero en su forma moderna: <b>una sola torre decoder-only</b> (sin encoder ni atención cruzada), con pre-norm RMSNorm, RoPE dentro de la atención, GQA y SwiGLU/MoE. Cada caja se abre con clic.</p>
+      <div class="leyenda-tipos" aria-label="Leyenda por tipo"><span class="t-arq">● Arquitectura del modelo</span><span class="t-inf">● Inferencia / generación</span><span class="t-ent">● Entrenamiento</span></div>
+      <div class="torre-wrap">
+        <aside class="rail" aria-label="Entrenamiento">
+          <h3>Entrenamiento <span class="tipo ent">entrenamiento</span></h3>
+          <p>La mitad que no se ve al usarlo: así se ajustan los pesos de toda la torre.</p>
+          <div class="mini">
+            <button data-abrir="datos">Datos, lotes y objetivo desplazado</button>
+            <button data-abrir="perdida">Pérdida (cross-entropy)</button>
+            <button data-abrir="gradiente">Gradiente y backpropagation</button>
+            <button data-abrir="optimizador">Optimizador y tasa η</button>
+            <button data-abrir="ajuste">Ajuste: SFT y RLHF/DPO</button>
+          </div>
+        </aside>
+
+        <div class="torre" aria-label="Torre decoder-only, de abajo hacia arriba">
+          <button class="nodo verde capa" data-abrir="ciclo"><span class="txt"><b>↩ Token elegido → se agrega al contexto y la torre corre otra vez</b><small>Ciclo autorregresivo · destokenización y parada al salir EOS</small></span><span class="forma">1 token</span></button>
+          <div class="sube">↑<small>muestreo</small></div>
+          <button class="nodo verde capa" data-abrir="muestreo"><span class="txt"><b>Softmax / renormalización → elección</b><small>Probabilidades finales y sorteo del siguiente token</small></span><span class="forma">p(vocab)</span></button>
+          <div class="sube">↑<small>temperatura y filtros</small></div>
+          <button class="nodo verde capa" data-abrir="filtros"><span class="txt"><b>Temperatura + Top-k / Top-p y penalizaciones</b><small>Ajuste y recorte de candidatos antes del softmax final</small></span><span class="forma">p′(vocab)</span></button>
+          <div class="sube">↑</div>
+          <button class="nodo naranja capa" data-abrir="salida"><span class="txt"><b>Logits</b><small>Una puntuación cruda por token del vocabulario</small></span><span class="forma">[vocab]</span></button>
+          <div class="sube">↑<small>cabeza LM</small></div>
+          <button class="nodo naranja capa" data-abrir="normafinal"><span class="txt"><b>RMSNorm final + cabeza LM</b><small>Proyección del vector final al vocabulario</small></span><span class="forma">d → vocab</span></button>
+          <div class="sube">↑<small>× N capas</small></div>
+
+          <div class="bloque">
+            <button class="titulo" data-abrir="bloque">Bloque Transformer moderno × N</button>
+            <div class="veces">pre-norm · la corriente residual x sube intacta por la izquierda; cada subcapa solo suma una corrección</div>
+            <div class="ecuacion">x ← x + Attn(RMSNorm(x))&nbsp;&nbsp;·&nbsp;&nbsp;x ← x + FFN(RMSNorm(x))</div>
+            <div class="subflujo">
+              <span class="suma">⊕ suma residual</span>
+              <div class="bifurcacion" aria-label="Alternativas: red densa SwiGLU o expertos MoE">
+                <button class="subnodo" data-abrir="ffn"><span><b>Red densa SwiGLU</b><small>Una FFN para todos los tokens</small></span><span class="mas">+</span></button>
+                <span class="o" aria-hidden="true">o</span>
+                <button class="subnodo" data-abrir="moe"><span><b>Expertos MoE</b><small>Alternativa: enrutador activa pocos expertos</small></span><span class="mas">+</span></button>
+              </div>
+              <button class="subnodo" data-abrir="normalizacion"><span><b>RMSNorm (pre-norm)</b><small>Normaliza dentro de la rama, no sobre la corriente</small></span><span class="mas">+</span></button>
+              <span class="suma">⊕ suma residual</span>
+              <button class="subnodo" data-abrir="proyeccion"><span><b>Concatenar cabezas + proyección W<sub>O</sub></b><small>Reúne las cabezas y regresa a dimensión d</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="atencion"><span><b>Atención causal multi-cabeza</b><small>softmax(QKᵀ/√dₖ + máscara) · V</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="mascara"><span><b>Máscara causal</b><small>Nadie mira posiciones futuras</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="cachekv"><span><b>Caché KV <span class="tipo inf">inferencia</span></b><small>Guarda K/V ya proyectadas (K con RoPE) para decode</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="posicion"><span><b>RoPE: posición dentro de la atención</b><small>Gira Q y K por posición; no se suma al embedding</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="qkv"><span><b>Proyecciones Q · K · V (GQA)</b><small>Pregunta, etiqueta y contenido por cabeza</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="normalizacion"><span><b>RMSNorm (pre-norm)</b><small>Primera normalización del bloque</small></span><span class="mas">+</span></button>
+              <button class="subnodo" data-abrir="residual"><span><b>Corriente residual</b><small>x entra y sale con la misma forma [T × d]</small></span><span class="mas">+</span></button>
+            </div>
+          </div>
+
+          <div class="sube">↑<small>vectores</small></div>
+          <button class="nodo morado capa" data-abrir="embeddings"><span class="txt"><b>Embeddings de token</b><small>Tabla vocab × d · cada ID copia su fila</small></span><span class="forma">[T × d]</span></button>
+          <div class="sube">↑<small>IDs</small></div>
+          <button class="nodo teal capa" data-abrir="tokens"><span class="txt"><b>Tokenización (BPE)</b><small>Texto → piezas → identificadores</small></span><span class="forma">[T]</span></button>
+          <div class="sube">↑<small>texto</small></div>
+          <button class="nodo azul capa" data-abrir="texto"><span class="txt"><b>Texto y contexto</b><small>Sistema + historial + mensaje, en una sola cadena</small></span><span class="forma">cadena</span></button>
+        </div>
+
+        <aside class="rail" aria-label="Entrada e inferencia">
+          <h3>Entrada</h3>
+          <p>Antes de la torre: formato y límites del contexto.</p>
+          <div class="mini">
+            <button data-abrir="plantilla">Plantilla de chat</button>
+            <button data-abrir="especiales">Tokens especiales</button>
+            <button data-abrir="ventana">Ventana de contexto</button>
+            <button data-abrir="dimensiones">Dimensiones e hiperparámetros</button>
+          </div>
+          <h3 style="margin-top:16px">Inferencia <span class="tipo inf">inferencia</span></h3>
+          <p>Cómo corre la torre al responder.</p>
+          <div class="mini">
+            <button data-abrir="prefill">Prefill y decode</button>
+            <button data-abrir="cuantizacion">Precisión y cuantización</button>
+            <button data-abrir="destoken">Destokenización y parada</button>
+          </div>
+        </aside>
+      </div>
+
+      <div class="referencias">
+        <h3>Secuencia visual y referencias</h3>
+        <ul>
+          <li>La torre de abajo hacia arriba sigue la Figura 1 de Vaswani et al., <i>Attention Is All You Need</i> (2017), adaptada a decoder-only: <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a>.</li>
+          <li>La receta moderna —pre-norm RMSNorm, RoPE, SwiGLU y GQA— sigue a LLaMA/Llama 2: <a href="https://arxiv.org/abs/2302.13971">arXiv:2302.13971</a> · <a href="https://arxiv.org/abs/2307.09288">arXiv:2307.09288</a>.</li>
+          <li>Piezas: RoPE <a href="https://arxiv.org/abs/2104.09864">arXiv:2104.09864</a> · RMSNorm <a href="https://arxiv.org/abs/1910.07467">arXiv:1910.07467</a> · GQA <a href="https://arxiv.org/abs/2305.13245">arXiv:2305.13245</a> · SwiGLU <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a>.</li>
+        </ul>
+      </div>
+      <p class="nota">Diferencia honesta con 2017: el paper original era encoder–decoder para traducción, con post-norm LayerNorm, posición sinusoidal sumada al embedding y FFN ReLU. La torre de arriba es la forma que usan los LLM de chat actuales.</p>
+    </div>
+  </section>
+
+  <!-- ============ DETALLE ============ -->
+  <section id="vista-detalle" class="oculto" aria-label="Detalle del elemento">
+    <div class="barra-detalle">
+      <button class="volver" id="btn-volver" aria-label="Inicio: regresar al diagrama general"><span class="casa" aria-hidden="true">⌂</span>Inicio · Diagrama general</button>
+      <span class="paso" id="paso"></span>
+    </div>
+    <article class="detalle">
+      <div class="kicker" id="d-kicker"></div>
+      <h2 id="d-titulo" tabindex="-1"></h2>
+      <p class="sub" id="d-sub"></p>
+      <div class="columnas">
+        <div>
+          <h3>Cómo funciona</h3>
+          <ol id="d-pasos"></ol>
+        </div>
+        <div class="visual" id="d-visual"></div>
+      </div>
+      <div class="io">
+        <div><b>Entra</b><span id="d-entra"></span></div>
+        <div><b>Sale</b><span id="d-sale"></span></div>
+      </div>
+      <div class="franjas">
+        <div class="franja"><h3>Formas y costo</h3><p id="d-formas"></p></div>
+        <div class="franja"><h3>En los papers</h3><p id="d-papers"></p></div>
+      </div>
+      <div class="visual visual2"><h3>Segundo gráfico detallado</h3><div id="d-visual2"></div></div>
+      <div class="clave" id="d-clave"></div>
+      <p class="matiz" id="d-matiz"></p>
+      <div class="nav-detalle">
+        <button id="btn-anterior"></button>
+        <button class="home" id="btn-volver-2" aria-label="Inicio: regresar al diagrama general"><span class="casa" aria-hidden="true">⌂</span><span><span class="etiqueta">Inicio</span><span class="destino">Diagrama general</span></span></button>
+        <button id="btn-siguiente"></button>
+      </div>
+    </article>
+  </section>
+</main>
+
+<footer>Versión en español, con redacción y diseño propios, inspirada en la idea general de explicar la anatomía de un LLM por piezas.<br>Atajos: <b>Esc</b> regresa al diagrama general · flechas ← → cambian de elemento.</footer>
+
+<script>
+const ORDEN = ["texto","plantilla","especiales","ventana","tokens","embeddings","dimensiones","bloque","residual","normalizacion","qkv","posicion","cachekv","mascara","atencion","proyeccion","ffn","moe","normafinal","salida","filtros","muestreo","ciclo","destoken","prefill","cuantizacion","datos","perdida","gradiente","optimizador","ajuste"];
+
+const DETALLES = {
+  texto:{
+    kicker:"Punto de partida", titulo:"Texto y contexto",
+    sub:"El modelo no recibe «una pregunta suelta»: recibe todo el texto acumulado hasta ese momento, convertido en una sola cadena.",
+    pasos:[
+      "Se junta la instrucción del sistema, el historial de la conversación y tu mensaje nuevo en un solo texto.",
+      "Ese texto completo es el contexto: lo único que el modelo puede «ver» para responder.",
+      "Hay un límite de tamaño (la ventana de contexto). Lo que queda fuera, el modelo no lo conoce."
+    ],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 150" role="img" aria-label="Contexto acumulado"><rect x="15" y="18" width="390" height="34" rx="10" fill="#1d4e89"/><text x="210" y="40" text-anchor="middle" fill="#fff" font-weight="700">sistema: eres un tutor…</text><rect x="15" y="60" width="390" height="34" rx="10" fill="#0e7c7b"/><text x="210" y="82" text-anchor="middle" fill="#fff" font-weight="700">historial de la conversación</text><rect x="15" y="102" width="390" height="34" rx="10" fill="#e07a2f"/><text x="210" y="124" text-anchor="middle" fill="#fff" font-weight="700">tu mensaje nuevo → respuesta</text></svg><p class="pie">Todo se concatena en un solo contexto; no hay memoria fuera de él.</p>`,
+    entra:"Caracteres: letras, espacios, signos, saltos de línea.",
+    sale:"La misma cadena de texto, lista para cortarse en tokens.",
+    clave:"<b>Idea clave:</b> el modelo no tiene memoria propia entre conversaciones; todo lo que «recuerda» está escrito en el contexto que se le vuelve a enviar.",
+    matiz:"Por eso las conversaciones largas se resumen o se recortan: el contexto cuesta cálculo y tiene un máximo."
+  },
+  tokens:{
+    kicker:"Primera transformación", titulo:"Tokenización",
+    sub:"El texto se corta en piezas llamadas tokens. Un token puede ser una palabra, un pedazo de palabra, un signo o incluso un espacio.",
+    pasos:[
+      "Un tokenizador, entrenado antes que el modelo, parte el texto según un vocabulario fijo de piezas frecuentes.",
+      "Cada pieza se sustituye por su número de identificación dentro de ese vocabulario.",
+      "El modelo nunca ve letras sueltas: trabaja siempre con esa lista de números de token."
+    ],
+    visual:`<div class="flujo-mini"><span>«increíble»</span><em>→</em><span>in</span><span>cre</span><span>íble</span></div><div class="chips"><span class="chip">in<small>id 812</small></span><span class="chip">cre<small>id 5401</small></span><span class="chip">íble<small>id 19322</small></span></div><p class="pie">BPE fusiona pares frecuentes: lo común queda entero, lo raro se parte. IDs ilustrativos.</p>`,
+    entra:"La cadena de texto del contexto.",
+    sale:"Una lista de identificadores, por ejemplo [464, 2781, 907, …].",
+    clave:"<b>Idea clave:</b> el token es la unidad mínima del modelo. Todo lo demás —costos, límites, velocidad— se mide en tokens.",
+    matiz:"Las palabras raras se parten en pedazos pequeños; por eso el modelo a veces falla contando letras: no las ve por separado."
+  },
+  embeddings:{
+    kicker:"De símbolos a números", titulo:"Embeddings",
+    sub:"Cada token se convierte en una lista larga de números (un vector). Esa lista es su «significado» en forma medible.",
+    pasos:[
+      "Hay una tabla gigante: una fila de números por cada token del vocabulario.",
+      "Al llegar un token, se copia su fila. Eso es su embedding inicial.",
+      "Durante el entrenamiento, los tokens usados en contextos parecidos terminan con vectores parecidos."
+    ],
+    visual:`<table class="tabla-mini"><tr><th>Token</th><th>Vector (primeras dimensiones)</th></tr><tr><td>robot</td><td>[0.21, −0.84, 0.37, 0.05, …]</td></tr><tr><td>máquina</td><td>[0.19, −0.79, 0.41, 0.02, …]</td></tr><tr><td>banana</td><td>[−0.66, 0.12, −0.28, 0.91, …]</td></tr></table><p class="pie">Vectores parecidos = usos parecidos: «robot» y «máquina» quedan cerca.</p>`,
+    entra:"El identificador numérico de cada token.",
+    sale:"Un vector por token; juntos forman una matriz (tokens × dimensión).",
+    clave:"<b>Idea clave:</b> a partir de aquí ya no hay palabras: solo números que se pueden sumar, comparar y transformar.",
+    matiz:"La dimensión típica va de unos cientos en modelos pequeños a varios miles en los grandes."
+  },
+  posicion:{
+    kicker:"El orden importa", titulo:"Codificación de posición",
+    sub:"«El perro persigue al gato» no es lo mismo que al revés. El modelo necesita saber en qué lugar va cada token.",
+    pasos:[
+      "En el Transformer de 2017 se sumaba una codificación sinusoidal al embedding, al pie de la torre.",
+      "En los LLM modernos lo común es RoPE: dentro de cada capa, Q y K se rotan según su posición; V no se rota.",
+      "Así, el mismo token en dos lugares distintos entra a las capas con vectores diferentes."
+    ],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 160" role="img" aria-label="Rotación RoPE por posición"><circle cx="105" cy="78" r="52" fill="none" stroke="#d9d2c0" stroke-width="2"/><path d="M105 78 L150 55 M105 78 L128 35 M105 78 L92 28" stroke="#1d4e89" stroke-width="4"/><text x="105" y="150" text-anchor="middle" font-size="13">posición 1 · 2 · 3: el vector gira</text><text x="300" y="62" text-anchor="middle" font-size="17" font-weight="700">RoPE</text><text x="300" y="88" text-anchor="middle" font-size="13" fill="#5a6577">el ángulo codifica el lugar</text><text x="300" y="110" text-anchor="middle" font-size="13" fill="#5a6577">y la distancia entre tokens</text></svg>`,
+    entra:"Los embeddings de todos los tokens, en orden.",
+    sale:"Vectores que ya llevan información de significado y de lugar.",
+    clave:"<b>Idea clave:</b> sin posición, el modelo vería una bolsa de palabras desordenada y no podría distinguir sujeto de objeto.",
+    matiz:"La forma de codificar la posición influye en qué tan bien el modelo maneja textos más largos que los de su entrenamiento."
+  },
+  bloque:{
+    kicker:"El corazón del modelo", titulo:"Bloque Transformer (× N)",
+    sub:"La misma estructura se repite capa tras capa en una sola torre decoder-only. En la receta moderna es pre-norm: x ← x + Attn(RMSNorm(x)); luego x ← x + FFN(RMSNorm(x)).",
+    pasos:[
+      "La atención deja que cada token recoja información de los tokens anteriores que le importan.",
+      "La red feed-forward transforma cada vector por separado, sin mezclar posiciones.",
+      "Las conexiones residuales suman cada resultado a lo que ya había, como un total acumulado.",
+      "El proceso se repite en la siguiente capa, con otros pesos aprendidos. Pueden ser decenas de capas."
+    ],
+    visual:`<div class="linea-tiempo"><div><b>Capa 1</b>patrones locales</div><div><b>Capa 2</b>sintaxis</div><div><b>…</b>relaciones</div><div><b>Capa N</b>significado global</div></div><div class="flujo-mini"><span>atención</span><em>+</em><span>residual</span><em>→</em><span>feed-forward</span><em>+</em><span>residual</span></div><p class="pie">La misma receta, pesos distintos en cada capa.</p>`,
+    entra:"La matriz de vectores que viene de la capa anterior (o de los embeddings).",
+    sale:"La misma matriz, refinada: cada vector ya «sabe» más de su contexto.",
+    clave:"<b>Idea clave:</b> las primeras capas suelen captar patrones simples y las últimas, relaciones más abstractas. Nadie lo programó así: emerge del entrenamiento.",
+    matiz:"El número de capas y el tamaño de los vectores son gran parte de lo que distingue a un modelo pequeño de uno grande."
+  },
+  normalizacion:{
+    kicker:"Dentro del bloque", titulo:"Normalización",
+    sub:"En pre-norm moderno, RMSNorm va dentro de cada rama, antes de atención y FFN; la corriente residual sube sin normalizar. En 2017 era post-norm LayerNorm tras la suma.",
+    pasos:[
+      "Se calcula el tamaño típico de los valores de cada vector.",
+      "Se dividen entre ese tamaño, de modo que el vector queda con escala controlada.",
+      "Unos pesos aprendidos ajustan después cuánto pesa cada dimensión."
+    ],
+    visual:`<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;text-align:center"><div><div class="barras" style="height:90px"><i style="height:100%"></i><i class="alt" style="height:18%"></i><i style="height:72%"></i></div><small>antes: escalas dispares</small></div><b style="color:var(--naranja);font-size:1.4rem">→</b><div><div class="barras" style="height:90px"><i style="height:58%"></i><i class="alt" style="height:44%"></i><i style="height:66%"></i></div><small>después: escala controlada</small></div></div><div class="formula">x̂ = x / √(media de x² + ε)</div><p class="pie">RMSNorm simplificada.</p>`,
+    entra:"Vectores con valores que pueden crecer capa tras capa.",
+    sale:"Vectores reescalados, listos para la atención o la red feed-forward.",
+    clave:"<b>Idea clave:</b> sin normalización, los números se desbocan o se apagan al pasar por decenas de capas y el modelo no entrena.",
+    matiz:"No cambia la dirección del vector, solo su escala: conserva la información, controla el tamaño."
+  },
+  atencion:{
+    kicker:"Dentro del bloque", titulo:"Atención",
+    sub:"Cada token mira hacia atrás y decide qué tokens anteriores le importan para entender su papel en la frase.",
+    pasos:[
+      "Cada token produce tres vectores: una pregunta (query), una etiqueta (key) y un contenido (value).",
+      "La pregunta de un token se compara con las etiquetas de los anteriores: de ahí salen pesos de importancia.",
+      "El token se actualiza con una mezcla de los contenidos, pesada por esa importancia.",
+      "Esto se hace en paralelo con varias «cabezas»; luego se concatenan y W_O las mezcla de vuelta a dimensión d."
+    ],
+    visual:`<div class="flujo-mini"><span>Q·Kᵀ</span><em>→</em><span>÷√d</span><em>→</em><span>máscara</span><em>→</em><span>softmax</span><em>→</em><span>× V</span></div><div class="matriz"><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="f2"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="f1"></i><i class="f2"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i></div><p class="pie">Ejemplo: «El animal no cruzó porque estaba cansado» — «estaba» atiende fuerte a «animal».</p>`,
+    entra:"Los vectores de todos los tokens hasta el momento.",
+    sale:"Vectores enriquecidos con información de su contexto.",
+    clave:"<b>Idea clave:</b> la atención es el único lugar donde los tokens se comunican entre sí. Todo lo demás procesa cada posición por separado.",
+    matiz:"Al generar, se guardan las etiquetas y contenidos ya calculados (caché KV) para no repetir el trabajo con cada token nuevo."
+  },
+  residual:{
+    kicker:"Dentro del bloque", titulo:"Conexión residual",
+    sub:"Un atajo alrededor de cada subcapa: su resultado se suma a lo que ya venía, en lugar de reemplazarlo.",
+    pasos:[
+      "La entrada de la subcapa se guarda tal cual, por un camino directo.",
+      "La subcapa calcula su aporte: una corrección, no una respuesta completa.",
+      "Ambos se suman. El vector resultante es el total acumulado hasta ahí."
+    ],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 150" role="img" aria-label="Conexión residual"><path d="M30 38 H390" stroke="#0e7c7b" stroke-width="5"/><text x="210" y="26" text-anchor="middle" font-weight="700" fill="#0e7c7b">atajo: entrada intacta</text><rect x="140" y="72" width="140" height="42" rx="12" fill="#6c4ab6"/><text x="210" y="98" text-anchor="middle" fill="#fff" font-weight="700">subcapa</text><path d="M70 38 V93 H140 M280 93 H350 V38" fill="none" stroke="#e07a2f" stroke-width="3"/><circle cx="372" cy="38" r="17" fill="#fff" stroke="#17233b" stroke-width="2"/><text x="372" y="45" text-anchor="middle" font-weight="800">+</text><text x="210" y="140" text-anchor="middle" font-size="13" fill="#5a6577">salida = entrada + corrección</text></svg>`,
+    entra:"El vector antes de la subcapa y el aporte calculado por ella.",
+    sale:"La suma de ambos, que sigue a la siguiente etapa.",
+    clave:"<b>Idea clave:</b> este atajo permite apilar decenas de capas sin que la señal se pierda, y durante el entrenamiento deja fluir el gradiente hasta el principio.",
+    matiz:"Piénsalo como un cuaderno donde cada capa anota correcciones al margen, sin borrar lo escrito por las anteriores."
+  },
+  ffn:{
+    kicker:"Dentro del bloque", titulo:"Red feed-forward",
+    sub:"Después de mezclar información con la atención, cada token se procesa por separado en una red pequeña de dos pasos.",
+    pasos:[
+      "En la receta moderna SwiGLU usa dos proyecciones: una compuerta SiLU y una de contenido, multiplicadas elemento a elemento.",
+      "Una función no lineal deja pasar solo parte de esa expansión, según el contenido.",
+      "Otra matriz lo regresa a su dimensión original, ya transformado."
+    ],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 150" role="img" aria-label="Red feed-forward"><rect x="18" y="48" width="62" height="54" rx="10" fill="#1d4e89"/><rect x="150" y="12" width="110" height="126" rx="12" fill="#6c4ab6"/><rect x="332" y="48" width="62" height="54" rx="10" fill="#0e7c7b"/><path d="M80 75 H150 M260 75 H332" stroke="#e07a2f" stroke-width="4"/><text x="49" y="80" text-anchor="middle" fill="#fff" font-weight="700">d</text><text x="205" y="72" text-anchor="middle" fill="#fff" font-weight="700">expandir</text><text x="205" y="94" text-anchor="middle" fill="#fff">≈4d + SwiGLU</text><text x="363" y="80" text-anchor="middle" fill="#fff" font-weight="700">d</text></svg><p class="pie">Expande, filtra con no linealidad y reduce, token por token.</p>`,
+    entra:"El vector de cada token, ya enriquecido por la atención.",
+    sale:"El mismo vector, transformado; listo para sumarse por la vía residual.",
+    clave:"<b>Idea clave:</b> aquí vive buena parte de lo «memorizado» por el modelo: patrones y hechos quedan guardados en estas matrices.",
+    matiz:"Alternativa, no etapa siguiente: en modelos MoE esta FFN densa se sustituye por expertos; no ocurren ambas en serie."
+  },
+  salida:{
+    kicker:"Cierre del cálculo", titulo:"Salida: logits",
+    sub:"Tras la última capa, el vector del último token se compara contra todo el vocabulario y se obtiene una puntuación por token posible.",
+    pasos:[
+      "Se toma el vector final de la última posición: resume todo el contexto.",
+      "Se multiplica por una matriz que tiene una fila por cada token del vocabulario.",
+      "El resultado es una lista de puntuaciones crudas: los logits. Mayor logit, más probable ese token."
+    ],
+    visual:`<div style="display:grid;gap:8px"><div class="prob-fila"><span>« línea»</span><span class="prob-barra"><i style="width:88%"></i></span><span>4.1</span></div><div class="prob-fila"><span>« ruta»</span><span class="prob-barra"><i style="width:64%"></i></span><span>2.7</span></div><div class="prob-fila"><span>« pista»</span><span class="prob-barra"><i style="width:45%"></i></span><span>1.6</span></div><div class="prob-fila"><span>« banana»</span><span class="prob-barra"><i style="width:10%;background:#c9c2ae"></i></span><span>−2.3</span></div></div><p class="pie">Logits: puntuaciones crudas para todo el vocabulario, aquí solo cuatro.</p>`,
+    entra:"El vector final del último token del contexto.",
+    sale:"Un logit por cada token del vocabulario.",
+    clave:"<b>Idea clave:</b> el modelo no «decide» una palabra: produce puntuaciones para todas las continuaciones posibles.",
+    matiz:"Solo importa el vector de la última posición para predecir lo que sigue; los demás sirvieron como contexto."
+  },
+  muestreo:{
+    kicker:"La elección", titulo:"Probabilidades y elección del token",
+    sub:"Los logits se convierten en probabilidades y de ahí se elige un solo token: el siguiente.",
+    pasos:[
+      "Tras temperatura y filtros, softmax convierte las puntuaciones restantes en probabilidades que suman 1 (renormalización).",
+      "Se sortea un token según esas probabilidades (o se toma el mayor, si se busca determinismo)."
+    ],
+    visual:`<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:center"><div><div class="barras" style="height:86px"><i style="height:96%"></i><i style="height:18%"></i><i style="height:8%"></i></div><small><b>T baja</b>: casi siempre el favorito</small></div><div><div class="barras" style="height:86px"><i style="height:62%"></i><i class="alt" style="height:48%"></i><i style="height:36%"></i></div><small><b>T alta</b>: sorteo más repartido</small></div></div><div class="formula">p(token) = e<sup>logit/T</sup> / Σ e<sup>logit/T</sup></div>`,
+    entra:"Los logits ya ajustados y recortados de los candidatos.",
+    sale:"Un único token elegido.",
+    clave:"<b>Idea clave:</b> la creatividad aparente del modelo nace aquí, en un sorteo controlado, no en una decisión consciente.",
+    matiz:"Con temperatura cero la salida es casi siempre la misma; por eso a veces el modelo repite y otras sorprende."
+  },
+  ciclo:{
+    kicker:"Generación", titulo:"El ciclo autorregresivo",
+    sub:"El token elegido se pega al final del texto y todo el diagrama vuelve a correr. Así, token a token, se escribe la respuesta.",
+    pasos:[
+      "El token nuevo se agrega al contexto.",
+      "Se repite el cálculo completo para predecir el siguiente (aprovechando la caché KV).",
+      "El ciclo se detiene cuando sale el token especial de fin o se alcanza un límite de longitud."
+    ],
+    visual:`<div class="linea-tiempo"><div><b>Contexto</b>El robot sigue</div><div><b>Modelo</b>predice « la»</div><div><b>Se agrega</b>El robot sigue la</div><div><b>Otra vez</b>predice « línea»</div></div><p class="pie">Cada token exige una pasada completa; la caché KV evita repetir el pasado.</p>`,
+    entra:"El contexto actualizado con el token recién elegido.",
+    sale:"El siguiente token, y así hasta terminar.",
+    clave:"<b>Idea clave:</b> el modelo siempre hace lo mismo —predecir el siguiente token—. La conversación, el código y los poemas emergen de repetir esa única operación.",
+    matiz:"Por eso el texto aparece poco a poco en pantalla: cada token exige su propia pasada por el modelo."
+  },
+  plantilla:{
+    kicker:"Entrada · suele omitirse", titulo:"Plantilla de chat",
+    sub:"Antes de tokenizar, la conversación se envuelve en un formato fijo que marca quién habla en cada turno.",
+    pasos:["Cada mensaje se etiqueta con su rol: sistema, usuario o asistente.","Unas marcas especiales separan los turnos y señalan dónde debe empezar la respuesta.","El modelo fue ajustado con ese formato; si se cambia, puede responder peor o no detenerse."],
+    visual:`<table class="tabla-mini"><tr><th>Rol</th><th>Contenido que ve el modelo</th></tr><tr><td>sistema</td><td>Eres un tutor paciente…</td></tr><tr><td>usuario</td><td>Explica la atención</td></tr><tr><td>asistente</td><td>← aquí continúa el modelo</td></tr></table><p class="pie">La plantilla convierte un chat en un solo texto ordenado.</p>`,
+    entra:"Los mensajes separados por rol.", sale:"Un texto único con marcas de turno.",
+    clave:"<b>Idea clave:</b> el modelo no ve burbujas de chat; ve una plantilla de texto que aprendió a continuar.",
+    matiz:"Cada familia de modelos usa su propia plantilla; por eso un prompt que funciona en uno puede fallar en otro."
+  },
+  especiales:{
+    kicker:"Entrada · suele omitirse", titulo:"Tokens especiales",
+    sub:"Piezas reservadas que no representan palabras: marcan inicio, fin, relleno o cambio de rol.",
+    pasos:["El token de inicio (BOS) abre la secuencia en muchos modelos.","El de fin (EOS) le dice al sistema cuándo detener la generación.","Otros marcan roles, imágenes, herramientas o espacios de relleno (padding) en lotes."],
+    visual:`<div class="chips"><span class="chip">&lt;bos&gt;<small>inicio</small></span><span class="chip">Hola<small>texto</small></span><span class="chip">mundo<small>texto</small></span><span class="chip">&lt;eos&gt;<small>fin</small></span></div><p class="pie">No se imprimen: son señales de control dentro de la secuencia.</p>`,
+    entra:"La secuencia ya tokenizada.", sale:"La secuencia con señales de control insertadas.",
+    clave:"<b>Idea clave:</b> parte del «comportamiento» del chat son simples tokens de control que el modelo aprendió a respetar.",
+    matiz:"Si el token de fin no se genera, el sistema corta por límite de longitud o por secuencias de parada configuradas."
+  },
+  ventana:{
+    kicker:"Entrada · suele omitirse", titulo:"Ventana de contexto",
+    sub:"El máximo de tokens que el modelo puede mirar a la vez. Todo lo que exceda ese límite queda fuera de su vista.",
+    pasos:["Se cuentan los tokens de entrada más los que se van generando.","Al acercarse al límite, el sistema resume, recorta lo más viejo o rechaza la petición.","El costo de atención crece con la longitud; por eso las ventanas grandes son caras."],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 130" role="img" aria-label="Ventana de contexto"><rect x="10" y="35" width="400" height="46" rx="12" fill="#fff" stroke="#d9d2c0" stroke-width="2"/><rect x="18" y="43" width="230" height="30" rx="8" fill="#1d4e89"/><rect x="254" y="43" width="96" height="30" rx="8" fill="#e07a2f"/><text x="133" y="63" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">contexto que sí ve</text><text x="302" y="63" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">respuesta</text><text x="210" y="108" text-anchor="middle" font-size="13" fill="#5a6577">entrada + salida deben caber en la ventana</text></svg>`,
+    entra:"Toda la conversación acumulada.", sale:"Solo los tokens que caben en la ventana.",
+    clave:"<b>Idea clave:</b> «olvidar» el inicio de una conversación larga no es un capricho: es el límite físico de la ventana.",
+    matiz:"Ventana grande no garantiza uso perfecto: los modelos a veces atienden peor lo que queda en medio."
+  },
+  qkv:{
+    kicker:"Dentro del bloque · suele omitirse", titulo:"Q · K · V y cabezas de atención",
+    sub:"La atención no compara tokens directamente: cada uno se proyecta en pregunta, etiqueta y contenido, y eso se repite en varias cabezas.",
+    pasos:["Tres matrices aprendidas convierten cada vector en Q (qué busco), K (qué ofrezco) y V (qué entrego).","Cada cabeza usa matrices distintas y puede especializarse: sintaxis, referencia, posición, etc.","Las salidas de las cabezas se concatenan y una matriz final las mezcla.","Variantes como GQA comparten K y V entre cabezas para ahorrar memoria."],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 170" role="img" aria-label="Proyecciones Q K V"><rect x="155" y="8" width="110" height="34" rx="10" fill="#17233b"/><text x="210" y="30" text-anchor="middle" fill="#fff" font-weight="700">vector x</text><path d="M185 42 L70 78 M210 42 L210 78 M235 42 L350 78" stroke="#e07a2f" stroke-width="3" fill="none"/><rect x="20" y="80" width="100" height="42" rx="10" fill="#1d4e89"/><rect x="160" y="80" width="100" height="42" rx="10" fill="#0e7c7b"/><rect x="300" y="80" width="100" height="42" rx="10" fill="#c2437a"/><text x="70" y="106" text-anchor="middle" fill="#fff" font-weight="800">Q pregunta</text><text x="210" y="106" text-anchor="middle" fill="#fff" font-weight="800">K etiqueta</text><text x="350" y="106" text-anchor="middle" fill="#fff" font-weight="800">V contenido</text><text x="210" y="152" text-anchor="middle" font-size="14" fill="#5a6577">pesos = softmax(QKᵀ/√d) · salida = pesos × V</text></svg>`,
+    entra:"El vector normalizado de cada token.", sale:"Q, K y V por cabeza, listos para comparar y mezclar.",
+    clave:"<b>Idea clave:</b> separar buscar, ofrecerse y entregar es lo que hace flexible a la atención.",
+    matiz:"El factor √d evita que los productos crezcan tanto que el softmax se sature."
+  },
+  mascara:{
+    kicker:"Dentro del bloque · suele omitirse", titulo:"Máscara causal",
+    sub:"La regla que impide mirar el futuro: cada posición solo puede atender a sí misma y a las anteriores.",
+    pasos:["Antes del softmax, las puntuaciones hacia posiciones futuras se ponen en −∞.","Tras el softmax, esos pesos quedan en cero.","Así el modelo aprende a predecir sin hacer trampa, igual que al generar."],
+    visual:`<div class="matriz"><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="vacio"></i><i class="f2"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i><i class="vacio"></i><i class="f1"></i><i class="f2"></i><i class="f1"></i><i class="f3"></i><i class="vacio"></i></div><p class="pie">Triángulo permitido abajo; arriba, futuro bloqueado.</p>`,
+    entra:"Las puntuaciones QKᵀ de todas las posiciones.", sale:"Puntuaciones con el futuro anulado.",
+    clave:"<b>Idea clave:</b> la máscara causal es lo que convierte al Transformer en un predictor del siguiente token.",
+    matiz:"Los modelos tipo BERT no la usan: miran en ambas direcciones porque su tarea es comprender, no generar."
+  },
+  cachekv:{
+    kicker:"Dentro del bloque · suele omitirse", titulo:"Caché KV",
+    sub:"La memoria de trabajo de la generación: guarda las K y V ya calculadas para no repetirlas con cada token nuevo.",
+    pasos:["Al leer el prompt se calculan K y V de todos sus tokens y se guardan por capa.","Cada token nuevo solo calcula su Q, K y V; atiende contra todo lo guardado.","La caché crece con la longitud y suele ser el límite práctico de memoria al servir modelos."],
+    visual:`<div class="linea-tiempo"><div><b>Prompt</b>K,V de 500 tokens</div><div><b>Token 501</b>solo su Q,K,V</div><div><b>Token 502</b>solo su Q,K,V</div><div><b>Memoria</b>crece por token</div></div><p class="pie">Sin caché, cada token obligaría a reprocesar todo el texto.</p>`,
+    entra:"K y V de cada posición, capa por capa.", sale:"Atención rápida contra todo el pasado ya calculado.",
+    clave:"<b>Idea clave:</b> la caché KV es la razón de que generar sea viable y, a la vez, de que el contexto largo consuma tanta memoria.",
+    matiz:"GQA, MLA y la cuantización de la caché existen para reducir ese costo."
+  },
+  moe:{
+    kicker:"Dentro del bloque · variante frecuente", titulo:"Mezcla de expertos (MoE)",
+    sub:"En algunos modelos la red feed-forward se divide en expertos y un enrutador activa solo unos pocos por token.",
+    pasos:["Un enrutador puntúa a los expertos para cada token.","Se activan los mejores k (por ejemplo 2 de 8 o de 64).","La salida combina los expertos elegidos según su peso."],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 150" role="img" aria-label="Mezcla de expertos"><rect x="150" y="6" width="120" height="32" rx="10" fill="#17233b"/><text x="210" y="27" text-anchor="middle" fill="#fff" font-weight="700">enrutador</text><g font-size="13" font-weight="700" text-anchor="middle"><rect x="8" y="72" width="88" height="42" rx="10" fill="#0e7c7b"/><text x="52" y="98" fill="#fff">experto 1 ✓</text><rect x="112" y="72" width="88" height="42" rx="10" fill="#e8e2d2"/><text x="156" y="98">experto 2</text><rect x="216" y="72" width="88" height="42" rx="10" fill="#e07a2f"/><text x="260" y="98" fill="#fff">experto 3 ✓</text><rect x="320" y="72" width="88" height="42" rx="10" fill="#e8e2d2"/><text x="364" y="98">experto 4</text></g><text x="210" y="140" text-anchor="middle" font-size="13" fill="#5a6577">muchos parámetros totales, pocos activos por token</text></svg>`,
+    entra:"El vector de cada token tras la atención.", sale:"La combinación de los expertos activados.",
+    clave:"<b>Idea clave:</b> MoE compra capacidad sin pagar todo el cálculo en cada token.",
+    matiz:"No todos los LLM son MoE; los densos usan una sola red feed-forward para todos."
+  },
+  normafinal:{
+    kicker:"Salida · suele omitirse", titulo:"Norma final y cabeza LM",
+    sub:"Antes de los logits hay dos piezas: una última normalización y la matriz que proyecta al vocabulario.",
+    pasos:["La norma final reescala el vector que sale de la última capa.","La cabeza de lenguaje (LM head) lo multiplica por una fila por token del vocabulario.","En muchos modelos esa matriz comparte pesos con la tabla de embeddings."],
+    visual:`<div class="flujo-mini"><span>última capa</span><em>→</em><span>RMSNorm</span><em>→</em><span>cabeza LM</span><em>→</em><span>logits</span></div><p class="pie">El puente entre el vector interno y el vocabulario.</p>`,
+    entra:"El vector final de la última posición.", sale:"Un logit por token posible.",
+    clave:"<b>Idea clave:</b> la cabeza LM es donde el «pensamiento» en vectores vuelve a convertirse en lenguaje.",
+    matiz:"Compartir pesos con embeddings ahorra parámetros y suele mejorar modelos pequeños."
+  },
+  filtros:{
+    kicker:"Salida · inferencia", titulo:"Temperatura, Top-k, Top-p y penalizaciones",
+    sub:"Tras los logits se ajusta la temperatura y se recortan candidatos improbables o repetitivos, antes del softmax final.",
+    pasos:["La temperatura divide los logits: baja concentra, alta reparte.","Top-k conserva solo los k tokens más probables.","Top-p conserva el grupo mínimo cuya probabilidad acumulada llega a p (por ejemplo 0.95).","Las penalizaciones por repetición bajan la probabilidad de tokens ya usados."],
+    visual:`<div style="display:grid;gap:8px"><div class="prob-fila"><span>« línea»</span><span class="prob-barra"><i style="width:62%"></i></span><span>0.62</span></div><div class="prob-fila"><span>« ruta»</span><span class="prob-barra"><i style="width:21%"></i></span><span>0.21</span></div><div class="prob-fila"><span>« pista»</span><span class="prob-barra"><i style="width:9%"></i></span><span>0.09</span></div><div class="prob-fila"><span>resto…</span><span class="prob-barra"><i style="width:8%;background:#c9c2ae"></i></span><span>0.08</span></div></div><p class="pie">Con top-p = 0.95 se sortea solo entre los tres primeros.</p>`,
+    entra:"Los logits completos [V].", sale:"Candidatos ajustados/recortados, listos para softmax y renormalización.",
+    clave:"<b>Idea clave:</b> temperatura, top-k y top-p juntos forman el «carácter» visible de la generación.",
+    matiz:"Recortar demasiado vuelve el texto repetitivo; recortar poco deja entrar tokens absurdos."
+  },
+  destoken:{
+    kicker:"Salida · suele omitirse", titulo:"Destokenización y parada",
+    sub:"Los tokens elegidos se vuelven a convertir en texto y el sistema decide cuándo terminar de mostrar.",
+    pasos:["Cada identificador se traduce de vuelta a su pieza de texto.","Las piezas se concatenan; a veces un carácter queda partido entre tokens y se espera a completarlo.","La generación para con EOS, una secuencia de parada o el límite de tokens pedido."],
+    visual:`<div class="chips"><span class="chip">El</span><span class="chip"> robot</span><span class="chip"> sigue</span><span class="chip">.</span><span class="chip">&lt;eos&gt;<small>parada</small></span></div><p class="pie">«El robot sigue.» — y el sistema deja de pedir tokens.</p>`,
+    entra:"La lista de tokens generados.", sale:"Texto legible en pantalla.",
+    clave:"<b>Idea clave:</b> lo que ves escribirse es la destokenización en vivo, token a token.",
+    matiz:"Las secuencias de parada permiten cortar justo donde una aplicación lo necesita, por ejemplo antes de inventar el siguiente turno."
+  },
+  prefill:{
+    kicker:"Inferencia · suele omitirse", titulo:"Prefill y decode",
+    sub:"Generar tiene dos fases con costos distintos: leer el prompt de golpe y luego producir token a token.",
+    pasos:["Prefill: todo el prompt se procesa en paralelo y se llena la caché KV. Es la espera inicial.","Decode: cada token nuevo exige una pasada completa por las capas, reutilizando la caché.","Por eso un prompt largo tarda en arrancar y una respuesta larga tarda en terminar."],
+    visual:`<div class="linea-tiempo"><div><b>Prefill</b>prompt completo en paralelo</div><div><b>Decode 1</b>primer token</div><div><b>Decode 2</b>siguiente token</div><div><b>Decode n</b>hasta EOS</div></div><p class="pie">Dos ritmos: lectura masiva y escritura serial.</p>`,
+    entra:"El prompt tokenizado.", sale:"Tokens generados uno por uno.",
+    clave:"<b>Idea clave:</b> el tiempo hasta el primer token y la velocidad de escritura miden fases distintas.",
+    matiz:"La decodificación especulativa usa un modelo pequeño que propone varios tokens y el grande los verifica."
+  },
+  cuantizacion:{
+    kicker:"Inferencia · suele omitirse", titulo:"Precisión y cuantización",
+    sub:"Los pesos son números guardados con cierta precisión. Reducirla ahorra memoria y acelera, con algo de pérdida.",
+    pasos:["Entrenar suele usar 16 bits o más por peso (BF16/FP16, con acumuladores mayores).","Al servir, muchos modelos se cuantizan a 8 o 4 bits por peso.","Menos bits: menos memoria y más velocidad, a cambio de una degradación pequeña si se hace bien."],
+    visual:`<table class="tabla-mini"><tr><th>Precisión</th><th>Memoria aprox. modelo 7B</th></tr><tr><td>FP16 · 16 bits</td><td>14 GB</td></tr><tr><td>INT8 · 8 bits</td><td>7 GB</td></tr><tr><td>INT4 · 4 bits</td><td>3.5 GB</td></tr></table><p class="pie">Solo pesos; falta la caché KV y el resto del sistema.</p>`,
+    entra:"Los pesos entrenados en alta precisión.", sale:"Pesos compactos listos para inferencia.",
+    clave:"<b>Idea clave:</b> la cuantización es lo que permite correr modelos grandes en hardware modesto.",
+    matiz:"No cambia la arquitectura: cambia cuántos bits representan cada número."
+  },
+  perdida:{
+    kicker:"Entrenamiento", titulo:"Pérdida: cross-entropy",
+    sub:"Entrenar es medir qué tan mal predijo el modelo el token real y convertirlo en un solo número a minimizar.",
+    pasos:["En cada posición se conoce el token correcto del texto de entrenamiento.","Se mira la probabilidad que el modelo le asignó: la pérdida es −log de esa probabilidad.","Se promedia sobre millones de posiciones; bajarla significa predecir mejor."],
+    visual:`<div class="formula">pérdida = −log p(token correcto)</div><p class="pie">Si p = 0.9, pérdida ≈ 0.11 · si p = 0.01, pérdida ≈ 4.6</p>`,
+    entra:"Las probabilidades predichas y el token real.", sale:"Un número: qué tan mal va.",
+    clave:"<b>Idea clave:</b> todo el aprendizaje del LLM cuelga de minimizar esta única medida, como en el lazo de control: medir para corregir.",
+    matiz:"La perplejidad es la exponencial de la pérdida y se lee como «entre cuántos tokens dudaba»."
+  },
+  gradiente:{
+    kicker:"Entrenamiento", titulo:"Gradiente y backpropagation",
+    sub:"La pérdida se reparte hacia atrás: cada peso recibe cuánto contribuyó al error y en qué dirección corregirse.",
+    pasos:["La regla de la cadena propaga el error desde la salida hasta cada matriz del modelo.","Eso produce el gradiente: la pendiente de la pérdida respecto a cada peso.","Los pesos se mueven un paso en dirección contraria al gradiente."],
+    visual:`<svg class="svg-diagrama" viewBox="0 0 420 140" role="img" aria-label="Descenso del gradiente"><path d="M20 20 Q210 190 400 30" fill="none" stroke="#1d4e89" stroke-width="4"/><circle cx="90" cy="72" r="11" fill="#e07a2f"/><circle cx="150" cy="98" r="10" fill="#e07a2f" opacity=".75"/><circle cx="205" cy="108" r="9" fill="#0e7c7b"/><path d="M102 78 L138 94 M162 102 L192 106" stroke="#c2437a" stroke-width="3" marker-end="url(#f)"/><defs><marker id="f" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#c2437a"/></marker></defs><text x="210" y="134" text-anchor="middle" font-size="13" fill="#5a6577">pasos pequeños cuesta abajo en la superficie de pérdida</text></svg>`,
+    entra:"La pérdida de un lote de textos.", sale:"Un gradiente por cada peso del modelo.",
+    clave:"<b>Idea clave:</b> backpropagation es la regla de la cadena aplicada con disciplina a miles de millones de pesos.",
+    matiz:"Es el mismo gradiente del ejercicio manual, solo que con una cantidad enorme de variables."
+  },
+  optimizador:{
+    kicker:"Entrenamiento", titulo:"Optimizador y tasa de aprendizaje",
+    sub:"El gradiente dice la dirección; el optimizador decide el tamaño y la forma de cada paso.",
+    pasos:["La tasa de aprendizaje fija qué tan grande es el paso: muy grande desestabiliza, muy chica no avanza.","Adam y variantes adaptan el paso por peso usando el historial de gradientes.","La tasa suele subir al inicio (warmup) y bajar hacia el final del entrenamiento."],
+    visual:`<div class="formula">peso ← peso − η · gradiente</div><p class="pie">η es la tasa de aprendizaje: el mando fino de todo el entrenamiento.</p>`,
+    entra:"Gradientes de cada lote.", sale:"Pesos actualizados, paso a paso.",
+    clave:"<b>Idea clave:</b> entrenar bien es en gran parte gobernar η: ni oscilar ni quedarse dormido, como ajustar Kp en un lazo.",
+    matiz:"También importan el tamaño de lote, el decaimiento de pesos y el recorte de gradiente."
+  },
+  ajuste:{
+    kicker:"Entrenamiento · después del preentrenamiento", titulo:"Ajuste: SFT y RLHF/DPO",
+    sub:"El modelo base solo continúa texto. El ajuste lo convierte en asistente que sigue instrucciones y se comporta.",
+    pasos:["Preentrenamiento: aprender lenguaje y conocimiento prediciendo tokens en textos masivos.","SFT: ejemplos de instrucción y respuesta enseñan el formato de asistente.","RLHF o DPO: preferencias humanas premian respuestas útiles y castigan las dañinas o torpes."],
+    visual:`<div class="linea-tiempo"><div><b>1 · Base</b>continúa texto</div><div><b>2 · SFT</b>sigue instrucciones</div><div><b>3 · Preferencias</b>RLHF / DPO</div><div><b>4 · Asistente</b>listo para chat</div></div><p class="pie">La anatomía no cambia; cambian los pesos y el comportamiento.</p>`,
+    entra:"El modelo base preentrenado.", sale:"Un asistente alineado con instrucciones y preferencias.",
+    clave:"<b>Idea clave:</b> casi todo lo que «sabe» viene del preentrenamiento; casi todo cómo responde, del ajuste.",
+    matiz:"Por eso dos modelos con la misma arquitectura pueden comportarse muy distinto."
+  },
+  dimensiones:{
+    kicker:"Entrada · mapa de tamaños", titulo:"Dimensiones e hiperparámetros",
+    sub:"Cuatro números definen el tamaño de la torre: vocabulario, ancho d, capas N y cabezas. Todo lo demás se deriva de ellos.",
+    pasos:["T = tokens en contexto; d = ancho del vector de cada token; la corriente residual siempre es [T × d].","N capas apilan el bloque; cada capa tiene sus propios pesos.","Las cabezas dividen d: con d=4096 y 32 cabezas, cada cabeza trabaja con dₖ=128.","El vocabulario fija filas de embeddings y salidas de la cabeza LM."],
+    visual:`<table class="tabla-mini"><tr><th>Símbolo</th><th>Qué es</th><th>Ejemplo</th></tr><tr><td>T</td><td>tokens en contexto</td><td>8 192</td></tr><tr><td>d</td><td>ancho del vector</td><td>4 096</td></tr><tr><td>N</td><td>capas</td><td>32</td></tr><tr><td>vocab</td><td>tokens posibles</td><td>128 000</td></tr></table><p class="pie">Ejemplo ilustrativo tipo modelo 7–8B; cada familia usa sus números.</p>`,
+    entra:"Las decisiones de arquitectura.", sale:"Las formas [T × d] que suben por la torre.",
+    clave:"<b>Idea clave:</b> si sigues las formas de los tensores, nunca te pierdes en el diagrama: casi todo conserva [T × d].",
+    matiz:"Parámetros totales no es lo mismo que activos por token, sobre todo con MoE."
+  },
+  proyeccion:{
+    kicker:"Dentro del bloque · suele omitirse", titulo:"Concatenar cabezas y proyección W_O",
+    sub:"Cada cabeza produce su propio vector pequeño. Hay que reunirlos y mezclarlos para volver al ancho d de la corriente residual.",
+    pasos:["Cada cabeza entrega un vector de dimensión dₖ por token.","Se concatenan: h cabezas × dₖ = d (en MHA clásico).","La matriz W_O mezcla esa concatenación; sin ella, las cabezas no se combinarían de verdad.","El resultado es la corrección que se suma a la corriente residual."],
+    visual:`<div class="flujo-mini"><span>cabeza 1</span><span>cabeza 2</span><span>…</span><span>cabeza h</span><em>→</em><span>concat</span><em>→</em><span>W_O</span><em>→</em><span>[T × d]</span></div><p class="pie">El cierre de la atención que los diagramas simples esconden.</p>`,
+    entra:"La salida de cada cabeza de atención.", sale:"Un vector [T × d] listo para la suma residual.",
+    clave:"<b>Idea clave:</b> W_O decide cómo pesa lo que vio cada cabeza en el total.",
+    matiz:"Con GQA hay menos cabezas K/V que Q, pero la concatenación de salidas sigue regresando a d."
+  },
+  datos:{
+    kicker:"Entrenamiento · el inicio", titulo:"Datos, lotes y objetivo desplazado",
+    sub:"Entrenar no necesita etiquetas humanas: el propio texto da la respuesta, desplazada un token.",
+    pasos:["Se tokenizan textos masivos y se cortan en secuencias de longitud fija.","La entrada es la secuencia; el objetivo es la misma secuencia corrida un lugar.","En cada posición, el modelo predice el token siguiente; la máscara causal impide verlo.","Las secuencias se agrupan en lotes para aprovechar la GPU en paralelo."],
+    visual:`<table class="tabla-mini"><tr><th>Posición</th><th>Entrada</th><th>Objetivo</th></tr><tr><td>1</td><td>El</td><td>robot</td></tr><tr><td>2</td><td>robot</td><td>sigue</td></tr><tr><td>3</td><td>sigue</td><td>la</td></tr><tr><td>4</td><td>la</td><td>línea</td></tr></table><p class="pie">Una sola pasada entrena todas las posiciones a la vez.</p>`,
+    entra:"Textos tokenizados en lotes.", sale:"Pares entrada/objetivo para la pérdida.",
+    clave:"<b>Idea clave:</b> el desplazamiento de un token convierte cualquier texto en millones de ejercicios de predicción.",
+    matiz:"La calidad y mezcla de datos pesan tanto como la arquitectura; es la parte menos visible y más decisiva."
+  }
+
+};
+
+// Propuestas 1–7: franjas y segundo gráfico por elemento (sin desarrollar 8–36).
+const F=(a,b,c)=>`<div class="flujo-mini"><span>${a}</span><em>→</em><span>${b}</span><em>→</em><span>${c}</span></div>`;
+const EXTRA={
+texto:{formas:"Cadena de caracteres; al tokenizar será [T]. Costo posterior crece con T.",papers:"El contexto único viene del formato de chat moderno; en 2017 la entrada era una secuencia fuente para traducción. Véase <a href='https://arxiv.org/abs/1706.03762'>Vaswani et al.</a>",visual2:F("sistema","historial + mensaje","contexto [T]")},
+plantilla:{formas:"Texto con marcas de rol; no añade parámetros, sí tokens de control dentro de T.",papers:"La plantilla de chat se consolida con el ajuste por instrucciones, p. ej. <a href='https://arxiv.org/abs/2203.02155'>InstructGPT</a>; no existía en el Transformer de traducción de 2017.",visual2:F("roles","marcas de turno","texto para BPE")},
+especiales:{formas:"IDs reservados dentro del vocabulario; ocupan posiciones en [T].",papers:"BOS/EOS y relleno aparecen en la práctica de modelado de lenguaje; los roles de chat son convención posterior de ajuste.",visual2:F("<bos>","tokens de texto","<eos> / parada")},
+ventana:{formas:"Máximo T; atención completa cuesta O(T²·d) en prefill y la caché KV crece con T.",papers:"La longitud máxima es hiperparámetro de arquitectura/entrenamiento en <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a> y modelos posteriores; extenderla exige métodos adicionales.",visual2:F("entrada ≤ T","salida","entrada+salida ≤ ventana")},
+tokens:{formas:"Texto → IDs [T]. Sin parámetros del Transformer; vocabulario V fija embeddings y salida.",papers:"BPE: <a href='https://arxiv.org/abs/1508.07909'>Sennrich et al. (2016)</a>. En 2017 se usaba segmentación subléxica; hoy BPE por bytes es frecuente.",visual2:F("bytes/caracteres","fusiones BPE","IDs [T]")},
+embeddings:{formas:"Tabla E:[V×d]; salida [T×d]. Parámetros: V·d.",papers:"<a href='https://arxiv.org/abs/1706.03762'>Vaswani</a> escala embeddings por √d y suma posición sinusoidal; la receta moderna suele no sumar posición aquí.",visual2:F("ID","fila de E [V×d]","[T×d]")},
+dimensiones:{formas:"T tokens, ancho d, N capas, vocabulario V. La corriente conserva [T×d].",papers:"Las tablas de arquitectura de <a href='https://arxiv.org/abs/2302.13971'>LLaMA</a> fijan d, N, cabezas y contexto por tamaño de modelo.",visual2:`<div class="formula">corriente residual: [T × d] en cada capa</div>`},
+bloque:{formas:"Entrada/salida [T×d]; costo por capa dominado por atención y FFN.",papers:"Bloque de <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>, modernizado a decoder-only pre-norm en <a href='https://arxiv.org/abs/2302.13971'>LLaMA</a>.",visual2:F("x + Attn(RMSNorm x)","x + FFN(RMSNorm x)","siguiente capa")},
+residual:{formas:"Suma elemento a elemento [T×d]+[T×d]; sin parámetros propios.",papers:"Conexiones residuales: <a href='https://arxiv.org/abs/1512.03385'>He et al.</a>; Vaswani las pone tras cada subcapa y la receta moderna conserva la corriente sin normalizar.",visual2:F("x","corrección F(x)","x+F(x)")},
+normalizacion:{formas:"[T×d]→[T×d]; ganancia aprendida de tamaño d por norma.",papers:"2017: LayerNorm post-norm (<a href='https://arxiv.org/abs/1607.06450'>Ba et al.</a>). Moderno: RMSNorm pre-norm (<a href='https://arxiv.org/abs/1910.07467'>Zhang & Sennrich</a>).",visual2:`<div class="formula">RMSNorm(x)=x/√(media(x²)+ε)·γ</div>`},
+qkv:{formas:"Q,K,V por cabeza: [T×h×dₖ] (con GQA, menos cabezas K/V). Parámetros ≈ 3d² en MHA.",papers:"Q/K/V y multi-cabeza en <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>; GQA reduce cabezas KV: <a href='https://arxiv.org/abs/2305.13245'>Ainslie et al.</a>",visual2:F("x [T×d]","WQ WK WV","Q · K · V")},
+posicion:{formas:"RoPE rota pares de dimensiones de Q y K; no cambia formas ni añade tabla [T×d].",papers:"2017 sumaba sinusoides al embedding. RoPE: <a href='https://arxiv.org/abs/2104.09864'>Su et al.</a>, aplicado a Q/K dentro de atención.",visual2:F("Q,K","rotación por posición","Q′,K′")},
+cachekv:{formas:"Por capa guarda K,V de T posiciones; memoria ∝ N·T·cabezas KV·dₖ.",papers:"Es mecanismo de inferencia, no capa de 2017: reutiliza K/V ya proyectadas; GQA reduce su tamaño (<a href='https://arxiv.org/abs/2305.13245'>Ainslie et al.</a>).",visual2:F("K,V proyectadas","guardar por capa","decode atiende al pasado")},
+mascara:{formas:"Puntajes [h×T×T]; futuro = −∞ antes de softmax.",papers:"Máscara de mirada hacia adelante del decoder en <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>; en decoder-only se aplica en cada capa.",visual2:`<div class="formula">softmax(QKᵀ/√dₖ + M)·V</div>`},
+atencion:{formas:"Q,K,V:[T×h×dₖ]; puntajes [h×T×T]; costo O(T²·d) en prefill.",papers:"Atención escalada de <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>; hoy con máscara causal, RoPE y variantes GQA.",visual2:F("QKᵀ/√dₖ","máscara + softmax","pesos × V")},
+proyeccion:{formas:"Concatena cabezas hasta [T×d]; W_O:[d×d], parámetros d².",papers:"Concatenación y proyección de salida multi-cabeza en <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>.",visual2:F("h cabezas","concat [T×d]","W_O → [T×d]")},
+ffn:{formas:"[T×d]→[T×d_ff]→[T×d]; costo por token ∝ d·d_ff. Alternativa densa frente a MoE.",papers:"2017: FFN ReLU de dos matrices. Moderno frecuente: SwiGLU (<a href='https://arxiv.org/abs/2002.05202'>Shazeer</a>) en LLaMA.",visual2:F("compuerta SiLU","× contenido","proyección a d")},
+moe:{formas:"Sustituye a la FFN densa: pocos expertos activos por token; parámetros totales ≫ activos.",papers:"MoE disperso tipo Switch: <a href='https://arxiv.org/abs/2101.03961'>Fedus et al.</a> No es etapa posterior a SwiGLU: es alternativa de bloque.",visual2:F("enrutador","top-k expertos","combinación pesada")},
+normafinal:{formas:"Vector [d] de la última posición → logits [V]; cabeza LM [d×V] si no comparte pesos.",papers:"Norma final y proyección al vocabulario en la receta decoder-only moderna tipo <a href='https://arxiv.org/abs/2302.13971'>LLaMA</a>.",visual2:F("x final [d]","RMSNorm + cabeza LM","logits [V]")},
+salida:{formas:"Logits [V] para la siguiente posición; costo d·V.",papers:"La salida softmax sobre vocabulario viene del modelado de lenguaje de <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a> y decoders posteriores.",visual2:F("vector final","puntuaciones crudas","logits [V]")},
+filtros:{formas:"Logits [V] ajustados por temperatura/penalizaciones y recortados a k o al núcleo p.",papers:"Muestreo por núcleo top-p: <a href='https://arxiv.org/abs/1904.09751'>Holtzman et al.</a> El orden exacto temperatura/filtros depende de la implementación.",visual2:F("logits","temperatura + filtros","candidatos")},
+muestreo:{formas:"Softmax/renormalización sobre candidatos → p[V]; se elige 1 token.",papers:"Softmax con temperatura y muestreo truncado se describen en <a href='https://arxiv.org/abs/1904.09751'>Holtzman et al.</a>",visual2:`<div class="formula">p_i = exp(z_i/T) / Σ exp(z_j/T)</div>`},
+ciclo:{formas:"Cada token nuevo repite la torre; con caché KV, decode procesa 1 posición por paso.",papers:"Generación autorregresiva del decoder; en 2017 era traducción paso a paso, hoy continuación de chat.",visual2:F("contexto","1 token","contexto + token")},
+destoken:{formas:"IDs generados → piezas de texto; parada por EOS/límite, sin costo de red neuronal.",papers:"Inverso de la tokenización subléxica/BPE (<a href='https://arxiv.org/abs/1508.07909'>Sennrich et al.</a>); EOS es convención de secuencia.",visual2:F("IDs","piezas","texto / EOS")},
+prefill:{formas:"Prefill procesa T posiciones en paralelo; decode procesa 1 por paso reutilizando caché KV.",papers:"Distinción de inferencia moderna, no de la arquitectura 2017; la gestión de caché se estudia en <a href='https://arxiv.org/abs/2309.06180'>PagedAttention</a>.",visual2:F("prefill [T]","caché KV","decode [1]×n")},
+cuantizacion:{formas:"Mismos tensores, menos bits por peso; memoria ≈ parámetros × bits/8.",papers:"Cuantización posterior al entrenamiento, p. ej. <a href='https://arxiv.org/abs/2210.17323'>GPTQ</a>; no cambia la secuencia del bloque.",visual2:F("pesos 16 bits","cuantizar","8 / 4 bits")},
+datos:{formas:"Lotes [B×T]; objetivo desplazado [B×T]; costo por lote ∝ B·T.",papers:"Preentrenamiento por predicción del siguiente token a escala en <a href='https://arxiv.org/abs/2005.14165'>GPT-3</a>; la máscara causal viene de Vaswani.",visual2:F("entrada [B×T]","desplazar 1","objetivo [B×T]")},
+perdida:{formas:"Cross-entropy media sobre B×T posiciones; un escalar por lote.",papers:"Pérdida de entropía cruzada del entrenamiento seq2seq/LM; teacher forcing paralelo gracias a la máscara causal.",visual2:`<div class="formula">L = −media log p(token correcto)</div>`},
+gradiente:{formas:"Un gradiente por parámetro; memoria de activaciones crece con B, T, d y N.",papers:"Backpropagation por regla de la cadena; en Transformer entrena todas las matrices de la torre de <a href='https://arxiv.org/abs/1706.03762'>Vaswani</a>.",visual2:F("pérdida","regla de la cadena","∂L/∂pesos")},
+optimizador:{formas:"Actualiza todos los parámetros; Adam guarda dos estados por peso además del gradiente.",papers:"Adam: <a href='https://arxiv.org/abs/1412.6980'>Kingma & Ba</a>; AdamW: <a href='https://arxiv.org/abs/1711.05101'>Loshchilov & Hutter</a>. Vaswani ya usaba Adam con warmup.",visual2:`<div class="formula">peso ← peso − η · actualización(AdamW)</div>`},
+ajuste:{formas:"Misma arquitectura [T×d]; cambian datos y objetivo: SFT y preferencias.",papers:"SFT + RLHF: <a href='https://arxiv.org/abs/2203.02155'>InstructGPT</a>; DPO: <a href='https://arxiv.org/abs/2305.18290'>Rafailov et al.</a>",visual2:F("base","SFT","RLHF / DPO")}
+};
+
+const vistaGeneral = document.getElementById('vista-general');
+const vistaDetalle = document.getElementById('vista-detalle');
+let actual = null;
+
+function abrir(id){
+  const d = DETALLES[id];
+  if(!d) return;
+  actual = id;
+  document.getElementById('d-kicker').textContent = d.kicker;
+  document.getElementById('d-titulo').textContent = d.titulo;
+  document.getElementById('d-sub').textContent = d.sub;
+  document.getElementById('d-pasos').innerHTML = d.pasos.map(p=>`<li>${p}</li>`).join('');
+  document.getElementById('d-visual').innerHTML = d.visual;
+  const ex = EXTRA[id] || {formas:'',papers:'',visual2:''};
+  document.getElementById('d-formas').innerHTML = ex.formas;
+  document.getElementById('d-papers').innerHTML = ex.papers;
+  document.getElementById('d-visual2').innerHTML = ex.visual2;
+  document.getElementById('d-entra').textContent = d.entra;
+  document.getElementById('d-sale').textContent = d.sale;
+  document.getElementById('d-clave').innerHTML = d.clave;
+  document.getElementById('d-matiz').textContent = d.matiz;
+  const i = ORDEN.indexOf(id);
+  document.getElementById('paso').textContent = `Elemento ${i+1} de ${ORDEN.length}`;
+  const ant = ORDEN[(i-1+ORDEN.length)%ORDEN.length];
+  const sig = ORDEN[(i+1)%ORDEN.length];
+  const bAnt = document.getElementById('btn-anterior');
+  const bSig = document.getElementById('btn-siguiente');
+  bAnt.innerHTML = '<span class="etiqueta">← Anterior</span><span class="destino">' + DETALLES[ant].titulo + '</span>';
+  bSig.innerHTML = '<span class="etiqueta">Siguiente →</span><span class="destino">' + DETALLES[sig].titulo + '</span>';
+  bAnt.setAttribute('aria-label','Anterior: ' + DETALLES[ant].titulo);
+  bSig.setAttribute('aria-label','Siguiente: ' + DETALLES[sig].titulo);
+  bAnt.onclick = ()=>abrir(ant);
+  bSig.onclick = ()=>abrir(sig);
+  vistaGeneral.classList.add('oculto');
+  vistaDetalle.classList.remove('oculto');
+  history.replaceState(null,'','#'+id);
+  window.scrollTo({top:0,behavior:'instant'});
+  document.getElementById('d-titulo').focus({preventScroll:true});
+}
+
+function regresar(){
+  actual = null;
+  vistaDetalle.classList.add('oculto');
+  vistaGeneral.classList.remove('oculto');
+  history.replaceState(null,'',' ');
+  window.scrollTo({top:0,behavior:'instant'});
+}
+
+
+const alertaInicial = document.getElementById('alerta-inicial');
+const botonCerrarAlerta = document.getElementById('alerta-cerrar');
+const CLAVE_ALERTA_SESION = 'anatomia-llm-alerta-inicial-vista';
+let alertaVistaEnMemoria = false;
+function alertaYaVistaEnSesion(){
+  if(alertaVistaEnMemoria) return true;
+  try{ return sessionStorage.getItem(CLAVE_ALERTA_SESION) === '1'; }
+  catch(e){ return false; }
+}
+function marcarAlertaVistaEnSesion(){
+  alertaVistaEnMemoria = true;
+  try{ sessionStorage.setItem(CLAVE_ALERTA_SESION,'1'); }
+  catch(e){ /* Sin almacenamiento, la marca en memoria evita repetirla en esta carga. */ }
+}
+function cerrarAlertaInicial(){
+  if(!alertaInicial || alertaInicial.classList.contains('oculto')) return;
+  marcarAlertaVistaEnSesion();
+  alertaInicial.classList.add('oculto');
+  document.body.style.removeProperty('overflow');
+}
+if(alertaInicial && botonCerrarAlerta && !alertaYaVistaEnSesion()){
+  alertaInicial.classList.remove('oculto');
+  document.body.style.overflow = 'hidden';
+  botonCerrarAlerta.addEventListener('click',cerrarAlertaInicial);
+  alertaInicial.addEventListener('click',e=>{
+    if(e.target === alertaInicial) cerrarAlertaInicial();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key === 'Escape' && !alertaInicial.classList.contains('oculto')){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cerrarAlertaInicial();
+    }
+  },true);
+  botonCerrarAlerta.focus({preventScroll:true});
+}
+
+document.querySelectorAll('[data-abrir]').forEach(b=>b.addEventListener('click',()=>abrir(b.dataset.abrir)));
+document.getElementById('btn-volver').addEventListener('click',regresar);
+document.getElementById('btn-volver-2').addEventListener('click',regresar);
+document.addEventListener('keydown',e=>{
+  if(!actual) return;
+  if(e.key==='Escape') regresar();
+  if(e.key==='ArrowRight') document.getElementById('btn-siguiente').click();
+  if(e.key==='ArrowLeft') document.getElementById('btn-anterior').click();
+});
+const inicial = location.hash.replace('#','');
+if(DETALLES[inicial]) abrir(inicial);
+</script>
+</body>
+</html>
